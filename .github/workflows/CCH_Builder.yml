@@ -1,16 +1,15 @@
-name: CCH Hybrid Cyber Command Center
+
+name: CCH Interactive Cyber Lab V4
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,15 +23,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: 8.11.1
 
-      - name: Generate Android project
+      - name: Create Android Project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/com/cch/cybercommandhub
+          mkdir -p app/src/main/java/com/cch/lab
           mkdir -p app/src/main/res/values
 
-          cat > settings.gradle.kts <<'EOF'
+          cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
                   google()
@@ -47,55 +46,49 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "CCH"
+          rootProject.name = "CCHCyberLab"
           include(":app")
           EOF
 
-          cat > build.gradle.kts <<'EOF'
+          cat > build.gradle <<'EOF'
           plugins {
-              id("com.android.application") version "8.9.2" apply false
+              id 'com.android.application' version '8.9.2' apply false
           }
           EOF
 
           cat > gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           EOF
 
-          cat > app/build.gradle.kts <<'EOF'
+          cat > app/build.gradle <<'EOF'
           plugins {
-              id("com.android.application")
+              id 'com.android.application'
           }
 
           android {
-              namespace = "com.cch.cybercommandhub"
-              compileSdk = 35
+              namespace 'com.cch.lab'
+              compileSdk 35
 
               defaultConfig {
-                  applicationId = "com.cch.cybercommandhub"
-                  minSdk = 23
-                  targetSdk = 35
-                  versionCode = 3
-                  versionName = "3.0.0"
-              }
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
+                  applicationId 'com.cch.lab'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 4
+                  versionName '4.0'
               }
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <application
-                  android:allowBackup="false"
-                  android:label="CCH Cyber Command"
-                  android:theme="@style/CCHTheme">
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="CCH Cyber Lab">
                   <activity
                       android:name=".MainActivity"
-                      android:exported="true">
+                      android:exported="true"
+                      android:screenOrientation="portrait">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -105,322 +98,405 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/res/values/styles.xml <<'EOF'
-          <resources>
-              <style name="CCHTheme" parent="@android:style/Theme.Material.NoActionBar">
-                  <item name="android:fontFamily">sans</item>
-                  <item name="android:colorAccent">#53E5FF</item>
-                  <item name="android:statusBarColor">#06111F</item>
-                  <item name="android:navigationBarColor">#06111F</item>
-                  <item name="android:windowLightStatusBar">false</item>
-              </style>
-          </resources>
-          EOF
-
-          cat > app/src/main/java/com/cch/cybercommandhub/MainActivity.java <<'EOF'
-          package com.cch.cybercommandhub;
+          cat > app/src/main/java/com/cch/lab/MainActivity.java <<'EOF'
+          package com.cch.lab;
 
           import android.app.*;
           import android.os.*;
-          import android.content.*;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.net.*;
-          import android.provider.Settings;
           import android.view.*;
           import android.widget.*;
-          import java.net.*;
+          import android.graphics.*;
+          import android.content.*;
           import java.util.*;
 
           public class MainActivity extends Activity {
-              final int BG=Color.rgb(6,17,31), PANEL=Color.rgb(15,34,54),
-                  CYAN=Color.rgb(83,229,255), WHITE=Color.WHITE,
-                  MUTED=Color.rgb(166,190,208), GREEN=Color.rgb(70,220,155),
-                  ORANGE=Color.rgb(255,190,90);
-              LinearLayout page;
-              android.content.SharedPreferences prefs;
-              int xp=0;
-              String[] names={
-                  "Android Security","Wi-Fi Security","Network Basics",
-                  "Password Security","CCTV Security","Phishing Awareness",
-                  "Incident Response","Lost Phone Recovery","Practice Lab"
-              };
-              String[] subtitles={
-                  "Harden your own Android device","Protect your own wireless network",
-                  "Understand the network around you","Build safer account habits",
-                  "Protect cameras you own or administer","Spot social engineering",
-                  "Respond calmly to security events","Use official recovery channels",
-                  "Practice safely in a simulated environment"
-              };
-              String[][] lessons={
-                  {"Permission review","System update check","Screen lock","Play Protect"},
-                  {"Router encryption","Admin password","Guest network","Firmware updates"},
-                  {"IP and gateway","DNS lookup concept","Ports","TCP vs UDP"},
-                  {"Unique passwords","Password manager","Multi-factor authentication","Recovery codes"},
-                  {"Default credentials","Firmware","Remote access","Privacy zones"},
-                  {"Suspicious links","Urgency tricks","Unexpected attachments","Independent verification"},
-                  {"Containment","Secure accounts","Review sessions","Document and report"},
-                  {"Prepare Find Hub","Secure a lost device","SIM protection","Recovery limits"},
-                  {"Permission audit simulation","Network map simulation","Phishing case file","Incident response drill"}
-              };
-              String[][] tasks={
-                  {"Open Android Security settings and review the available lock options.",
-                   "Find the app-permission manager and review one app's permissions.",
-                   "Open Play Store > Play Protect and check its protection status."},
-                  {"On your own router, identify whether WPA2-AES or WPA3 is available.",
-                   "Find the guest-network setting without changing it.",
-                   "Locate the router manufacturer's official firmware-update instructions."},
-                  {"View your phone's network details in Wi-Fi settings.",
-                   "Identify what the default gateway does.",
-                   "Match HTTPS with its commonly used port: 443."},
-                  {"Check whether two important accounts use unique passwords (do not reveal them here).",
-                   "Find the two-step verification page of one account.",
-                   "Review account recovery options."},
-                  {"On your own CCTV system, locate the user/password settings.",
-                   "Find the manufacturer's official update page.",
-                   "Review who is authorized to view the camera."},
-                  {"Inspect the fictional message in the Phishing Simulator.",
-                   "Identify its suspicious clue.",
-                   "Choose a safe way to verify the sender."},
-                  {"Open the sample incident and choose a containment action.",
-                   "Choose how to secure the affected account.",
-                   "Create a short incident note."},
-                  {"Open the official Google Find Hub help page from your browser.",
-                   "Check that your own phone is linked to your Google account.",
-                   "Learn how to contact your mobile operator if your SIM is lost."},
-                  {"Complete the virtual network map.",
-                   "Solve the investigation case.",
-                   "Finish the safe incident-response drill."}
-              };
-              String[][] quizQ={
-                  {"An app asks for microphone access but does not need it. What should you do?",
-                   "Which is a good screen-lock choice?"},
-                  {"Which Wi-Fi protection is generally preferred?",
-                   "Should the router admin password remain the factory default?"},
-                  {"What does DNS do?",
-                   "Which port is commonly used by HTTPS?"},
-                  {"Should you reuse one password across accounts?",
-                   "What does MFA add?"},
-                  {"What should be changed on a new camera system?",
-                   "Where should camera firmware come from?"},
-                  {"A message demands your OTP urgently. What should you do?",
-                   "How should you verify a suspicious message?"},
-                  {"What is a sensible response to a suspected account compromise?",
-                   "Should you review unknown active sessions?"},
-                  {"Which service should you use for your own lost Android phone?",
-                   "Can a phone model alone locate a lost device?"},
-                  {"Where is it acceptable to practice security testing?",
-                   "What should you do with a suspicious link?"}
-              };
-              String[][] quizOptions={
-                  {"Allow it automatically","Deny or limit the permission","Send the app your PIN"},
-                  {"WPA2-AES or WPA3","Open Wi-Fi","WEP"},
-                  {"Translate domain names to IP addresses","Charge a phone","Lock a screen"},
-                  {"Yes, everywhere","No, use unique passwords","Share it with friends"},
-                  {"Default password","Screen brightness","Wallpaper"},
-                  {"Share the OTP","Do not share it; verify independently","Forward it"},
-                  {"Use official account security tools","Ignore it","Install an unknown APK"},
-                  {"Google Find Hub","A random tracking site","A stranger's app"},
-                  {"Owned or explicitly authorized systems","Any public network","A stranger's account"}
-              };
-              int[] answers={1,0,0,1,0,1,0,0,0};
 
-              @Override public void onCreate(Bundle b){
+              GameView game;
+
+              @Override
+              public void onCreate(Bundle b) {
                   super.onCreate(b);
-                  getWindow().setStatusBarColor(BG);
-                  getWindow().setNavigationBarColor(BG);
-                  prefs=getSharedPreferences("cch",MODE_PRIVATE);
-                  xp=prefs.getInt("xp",0);
-                  home();
+                  getWindow().setStatusBarColor(Color.rgb(5,12,25));
+                  getWindow().setNavigationBarColor(Color.rgb(5,12,25));
+                  game = new GameView(this);
+                  setContentView(game);
               }
 
-              GradientDrawable shape(int color){
-                  GradientDrawable d=new GradientDrawable();
-                  d.setColor(color); d.setCornerRadius(26); return d;
-              }
-              TextView txt(String s,int size,int color){
-                  TextView t=new TextView(this); t.setText(s); t.setTextSize(size);
-                  t.setTextColor(color); t.setPadding(5,8,5,8); return t;
-              }
-              Button btn(String s){
-                  Button b=new Button(this); b.setText(s); b.setAllCaps(false);
-                  b.setTextColor(WHITE); b.setTextSize(14);
-                  b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff17648a));
-                  return b;
-              }
-              LinearLayout column(){
-                  LinearLayout l=new LinearLayout(this); l.setOrientation(1);
-                  l.setPadding(18,18,18,24); l.setBackgroundColor(BG); return l;
-              }
-              void show(LinearLayout l){
-                  ScrollView sc=new ScrollView(this); sc.setFillViewport(true); sc.addView(l); setContentView(sc);
-              }
-              void card(LinearLayout parent,String heading,String body){
-                  LinearLayout c=new LinearLayout(this); c.setOrientation(1);
-                  c.setPadding(14,10,14,12); c.setBackground(shape(PANEL));
-                  TextView h=txt(heading,17,CYAN); h.setTypeface(null,Typeface.BOLD);
-                  c.addView(h); c.addView(txt(body,14,WHITE));
-                  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-                  p.setMargins(0,7,0,7); parent.addView(c,p);
-              }
-              void top(LinearLayout l,String title){
-                  Button back=btn("← COMMAND HOME"); l.addView(back); back.setOnClickListener(v->home());
-                  TextView h=txt(title,26,CYAN); h.setTypeface(null,Typeface.BOLD); l.addView(h);
-              }
-              void award(String key,int points){
-                  if(!prefs.getBoolean(key,false)){
-                      xp+=points; prefs.edit().putBoolean(key,true).putInt("xp",xp).apply();
-                      Toast.makeText(this,"MISSION COMPLETE  +"+points+" XP",Toast.LENGTH_LONG).show();
-                  }else Toast.makeText(this,"Already completed",Toast.LENGTH_SHORT).show();
-              }
-              void home(){
-                  page=column();
-                  TextView logo=txt("⬡ CCH",35,CYAN); logo.setTypeface(null,Typeface.BOLD); page.addView(logo);
-                  page.addView(txt("CYBER COMMAND CENTER  /  HYBRID MODE",12,MUTED));
-                  card(page,"OPERATOR STATUS","LEVEL "+(1+xp/100)+"     •     "+xp+" XP\nComplete missions to unlock your next level.");
-                  card(page,"MISSION DIRECTIVE","Train in a safe simulator, then apply approved checks to devices and networks you own or are authorized to manage.");
-                  Button sim=btn("OPEN CYBER SIMULATOR"); page.addView(sim); sim.setOnClickListener(v->simulator());
-                  Button invest=btn("OPEN INVESTIGATION ROOM"); page.addView(invest); invest.setOnClickListener(v->investigation());
-                  Button tools=btn("DEVICE & NETWORK TOOLS"); page.addView(tools); tools.setOnClickListener(v->deviceTools());
-                  TextView mh=txt("MISSION DECK",20,CYAN); mh.setTypeface(null,Typeface.BOLD); page.addView(mh);
-                  for(int i=0;i<names.length;i++){
-                      final int n=i;
-                      card(page,String.format(Locale.US,"%02d  /  %s",i+1,names[i]),subtitles[i]+"\n"+lessons[i].length+" training stations");
-                      Button open=btn("ENTER MISSION  →"); page.addView(open); open.setOnClickListener(v->module(n));
+              class GameView extends View {
+
+                  Paint p = new Paint(3);
+                  ArrayList<Node> nodes = new ArrayList<>();
+                  ArrayList<Issue> issues = new ArrayList<>();
+                  SharedPreferences save;
+
+                  int xp, selected = -1;
+                  String screen = "HOME";
+                  boolean scanned = false;
+                  boolean scanning = false;
+                  int scanProgress = 0;
+                  int dragging = -1;
+                  float W,H;
+
+                  final int BG = Color.rgb(5,12,25);
+                  final int PANEL = Color.rgb(15,30,50);
+                  final int CYAN = Color.rgb(0,220,220);
+                  final int GREEN = Color.rgb(60,220,140);
+                  final int RED = Color.rgb(255,90,110);
+                  final int WHITE = Color.WHITE;
+                  final int MUTED = Color.rgb(160,180,200);
+
+                  class Node {
+                      String name, type;
+                      float x,y;
+                      Node(String n,String t,float a,float b) {
+                          name=n; type=t; x=a; y=b;
+                      }
                   }
-                  page.addView(txt("CCH v3.0  •  Local learning progress is stored on this device.",11,MUTED));
-                  show(page);
-              }
-              void module(int n){
-                  page=column(); top(page,names[n]);
-                  card(page,"MISSION BRIEFING",subtitles[n]+"\nComplete the tasks below. CCH does not silently change device settings.");
-                  for(int j=0;j<lessons[n].length;j++){
-                      final int k=j;
-                      Button b=btn("TRAINING STATION "+(j+1)+"  •  "+lessons[n][j]);
-                      page.addView(b); b.setOnClickListener(v->lesson(n,k));
+
+                  class Issue {
+                      String title, detail;
+                      String correct, wrong1, wrong2;
+                      boolean solved=false;
+
+                      Issue(String t,String d,String c,String w1,String w2) {
+                          title=t; detail=d;
+                          correct=c; wrong1=w1; wrong2=w2;
+                      }
                   }
-                  card(page,"FIELD TASKS","Complete a task on your own device or use the safe simulation. Do not test devices or networks without permission.");
-                  for(int j=0;j<tasks[n].length;j++){
-                      final int k=j;
-                      Button b=btn("TASK "+(j+1)+"  •  MARK COMPLETE");
-                      page.addView(b); page.addView(txt(tasks[n][j],13,MUTED));
-                      b.setOnClickListener(v->new AlertDialog.Builder(this)
-                          .setTitle("Confirm field task")
-                          .setMessage("Have you completed this task on your own device or in the approved simulation?")
-                          .setNegativeButton("NOT YET",null)
-                          .setPositiveButton("YES, COMPLETE",(d,w)->award("task_"+n+"_"+k,10)).show());
+
+                  GameView(Context c) {
+                      super(c);
+                      save=getSharedPreferences("CCH_SAVE",0);
+                      xp=save.getInt("xp",0);
+
+                      nodes.add(new Node("ROUTER","R",.50f,.30f));
+                      nodes.add(new Node("LAPTOP","L",.25f,.55f));
+                      nodes.add(new Node("CAMERA","C",.75f,.55f));
+
+                      issues.add(new Issue(
+                          "Guest Network Access",
+                          "Guest device can reach the private camera network.",
+                          "Block guest-to-private access. Allow internet only.",
+                          "Allow guest access to all devices.",
+                          "Disable the firewall."
+                      ));
+
+                      issues.add(new Issue(
+                          "Camera Network Separation",
+                          "Camera is sharing a zone with guest devices.",
+                          "Place cameras in a separate private device zone.",
+                          "Share camera access with guests.",
+                          "Remove network protection."
+                      ));
+
+                      issues.add(new Issue(
+                          "Router Update",
+                          "The fictional router profile reports outdated firmware.",
+                          "Check the manufacturer's official firmware updates.",
+                          "Ignore every update permanently.",
+                          "Disable router security."
+                      ));
                   }
-                  Button q=btn("START MISSION QUIZ"); page.addView(q); q.setOnClickListener(v->quiz(n));
-                  show(page);
-              }
-              void lesson(int n,int k){
-                  page=column(); top(page,lessons[n][k]);
-                  String[] explain={
-                      "Understand the setting, inspect it on your own device, and change it only when you know what it does.",
-                      "Use the manufacturer's or platform's official instructions. Avoid unknown downloads and unofficial tools.",
-                      "Record what you observe. CCH does not claim to verify settings it cannot access."
-                  };
-                  card(page,"OBJECTIVE",explain[k%3]);
-                  card(page,"ACTION","1. Read the station objective.\n2. Open the relevant official settings or use the simulator.\n3. Check what you found.\n4. Return and mark the field task complete.");
-                  Button done=btn("COMPLETE TRAINING STATION  +5 XP"); page.addView(done);
-                  done.setOnClickListener(v->{award("lesson_"+n+"_"+k,5); module(n);});
-                  show(page);
-              }
-              void quiz(int n){
-                  final int[] score={0}; final int[] pos={0};
-                  askQuestion(n,score,pos);
-              }
-              void askQuestion(int n,int[] score,int[] pos){
-                  if(pos[0]>=quizQ[n].length){
-                      page=column(); top(page,"MISSION RESULTS");
-                      card(page,"QUIZ COMPLETE","Score: "+score[0]+" / "+quizQ[n].length);
-                      if(score[0]==quizQ[n].length){card(page,"PERFECT","Mission quiz mastered. +25 XP"); award("quiz_"+n,25);}
-                      else card(page,"REVIEW","Read the module stations and try the quiz again.");
-                      Button back=btn("RETURN TO MISSION"); page.addView(back); back.setOnClickListener(v->module(n));
-                      show(page); return;
+
+                  void text(Canvas c,String s,float x,float y,
+                            float size,int color,boolean bold) {
+                      p.setColor(color);
+                      p.setTextSize(size);
+                      p.setTypeface(Typeface.create(
+                          "sans-serif",
+                          bold?Typeface.BOLD:Typeface.NORMAL
+                      ));
+                      c.drawText(s,x,y,p);
                   }
-                  final int p=pos[0];
-                  new AlertDialog.Builder(this).setTitle("QUESTION "+(p+1))
-                    .setMessage(quizQ[n][p])
-                    .setSingleChoiceItems(quizOptions[n],-1,(d,w)->{
-                        if(w==answers[n]) score[0]++;
-                        pos[0]++; d.dismiss(); askQuestion(n,score,pos);
-                    }).setNegativeButton("CANCEL",(d,w)->module(n)).show();
-              }
-              void simulator(){
-                  page=column(); top(page,"CYBER SIMULATOR");
-                  card(page,"VIRTUAL NETWORK","Build a tiny fictional network. This simulator is offline and does not scan real devices.");
-                  final boolean[] nodes={false,false,false};
-                  String[] labels={"Add Router Node","Add Laptop Node","Add Camera Node"};
-                  for(int i=0;i<3;i++){
-                      final int k=i; Button b=btn("+ "+labels[i]); page.addView(b);
-                      b.setOnClickListener(v->{nodes[k]=true; b.setText("✓ "+labels[k]); b.setEnabled(false);});
+
+                  void box(Canvas c,float x,float y,float w,
+                           float h,int color) {
+                      p.setColor(color);
+                      c.drawRoundRect(x,y,x+w,y+h,15,15,p);
                   }
-                  Button connect=btn("CONNECT VIRTUAL NETWORK"); page.addView(connect);
-                  connect.setOnClickListener(v->{
-                      if(nodes[0]&&nodes[1]&&nodes[2]){
-                          card(page,"NETWORK STATUS","Router, laptop and camera nodes are connected in the virtual lab.");
-                          award("sim_network",20);
-                      }else new AlertDialog.Builder(this).setMessage("Add all three virtual nodes first.").setPositiveButton("OK",null).show();
-                  });
-                  card(page,"FIREWALL PUZZLE","A guest device should not access the private camera network. Choose the safer rule.");
-                  Button safe=btn("Allow guest internet only"); page.addView(safe);
-                  Button unsafe=btn("Allow guest access to every device"); page.addView(unsafe);
-                  safe.setOnClickListener(v->{card(page,"CORRECT RULE","Guest access is separated from private devices. +10 XP"); award("sim_firewall",10);});
-                  unsafe.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Not the safest choice. Keep guest devices separated from private devices.").setPositiveButton("TRY AGAIN",null).show());
-                  show(page);
-              }
-              void investigation(){
-                  page=column(); top(page,"DIGITAL INVESTIGATION ROOM");
-                  card(page,"CASE FILE 001  /  FICTIONAL","A user receives a message claiming their account will close in 10 minutes. It asks them to open a link and enter their password and one-time code.");
-                  card(page,"EVIDENCE A","The message uses urgent language and asks for a password and one-time code.");
-                  card(page,"YOUR OBJECTIVE","Identify the strongest warning sign and choose a safe response.");
-                  Button a=btn("A  •  The message uses urgent pressure"); page.addView(a);
-                  Button b=btn("B  •  It asks for password and one-time code"); page.addView(b);
-                  Button c=btn("C  •  Both A and B"); page.addView(c);
-                  View.OnClickListener wrong=v->new AlertDialog.Builder(this).setMessage("Review the evidence. More than one warning sign is present.").setPositiveButton("REVIEW",null).show();
-                  a.setOnClickListener(wrong); b.setOnClickListener(wrong);
-                  c.setOnClickListener(v->{card(page,"CASE SOLVED","Correct. Do not use the link. Verify through the official app or website. +20 XP"); award("case001",20);});
-                  show(page);
-              }
-              void deviceTools(){
-                  page=column(); top(page,"DEVICE & NETWORK TOOLS");
-                  card(page,"REAL DEVICE ACTIONS","These shortcuts open Android's own settings. You decide what to inspect or change.");
-                  addSettingButton("Open Android Security Settings",Settings.ACTION_SECURITY_SETTINGS);
-                  addSettingButton("Open Wi-Fi Settings",Settings.ACTION_WIFI_SETTINGS);
-                  addSettingButton("Open App Settings",Settings.ACTION_APPLICATION_SETTINGS);
-                  addSettingButton("Open General Settings",Settings.ACTION_SETTINGS);
-                  Button info=btn("SHOW BASIC NETWORK INFORMATION"); page.addView(info);
-                  info.setOnClickListener(v->showNetworkInfo());
-                  card(page,"LIMITATION","Android restricts what ordinary apps can inspect. CCH does not secretly read passwords, camera feeds, private messages or other apps' data.");
-                  show(page);
-              }
-              void addSettingButton(String label,String action){
-                  Button b=btn(label); page.addView(b);
-                  b.setOnClickListener(v->{try{startActivity(new Intent(action));}
-                      catch(Exception e){new AlertDialog.Builder(this).setMessage("This settings page is not available on this Android version. Open Settings manually.").setPositiveButton("OK",null).show();}});
-              }
-              void showNetworkInfo(){
-                  StringBuilder out=new StringBuilder();
-                  try{
-                      ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-                      Network net=cm.getActiveNetwork();
-                      if(net==null) out.append("No active network detected.");
-                      else{
-                          LinkProperties lp=cm.getLinkProperties(net);
-                          out.append("Network connected: yes\n");
-                          if(lp!=null){
-                              out.append("Interface: ").append(lp.getInterfaceName()).append("\n");
-                              for(LinkAddress a:lp.getLinkAddresses())
-                                  out.append("Local address: ").append(a.getAddress().getHostAddress()).append("\n");
-                              out.append("DNS servers: ").append(lp.getDnsServers().size()).append(" detected\n");
+
+                  void btn(Canvas c,String title,float y) {
+                      box(c,22,y,W-44,55,PANEL);
+                      p.setStyle(Paint.Style.STROKE);
+                      p.setStrokeWidth(2);
+                      p.setColor(CYAN);
+                      c.drawRoundRect(22,y,W-22,y+55,15,15,p);
+                      p.setStyle(Paint.Style.FILL);
+                      text(c,title,40,y+34,15,WHITE,true);
+                  }
+
+                  @Override
+                  protected void onDraw(Canvas c) {
+                      super.onDraw(c);
+                      W=getWidth();
+                      H=getHeight();
+                      c.drawColor(BG);
+
+                      text(c,"CCH / CYBER COMMAND HUB",
+                           20,35,17,CYAN,true);
+                      text(c,"INTERACTIVE CYBER LAB",
+                           20,55,10,MUTED,true);
+                      text(c,"XP: "+xp,W-85,38,14,GREEN,true);
+
+                      if(screen.equals("HOME")) home(c);
+                      if(screen.equals("NETWORK")) network(c);
+                      if(screen.equals("SCAN")) scan(c);
+                      if(screen.equals("ISSUES")) report(c);
+                      if(screen.equals("SOLVE")) solve(c);
+                  }
+
+                  void home(Canvas c) {
+                      text(c,"MISSION CONTROL",24,115,23,WHITE,true);
+                      text(c,"Learn cybersecurity by doing.",
+                           24,140,12,MUTED,false);
+
+                      box(c,22,165,W-44,115,PANEL);
+                      text(c,"MISSION 01",40,195,12,CYAN,true);
+                      text(c,"Build a virtual network",40,225,18,WHITE,true);
+                      text(c,"Connect devices and inspect the lab.",
+                           40,250,11,MUTED,false);
+
+                      btn(c,"OPEN NETWORK LAB",320);
+
+                      if(scanned)
+                          btn(c,"VIEW SCAN REPORT",390);
+
+                      text(c,"Offline fictional training simulator",
+                           24,H-35,10,MUTED,false);
+                  }
+
+                  void network(Canvas c) {
+                      text(c,"VIRTUAL NETWORK MAP",
+                           22,105,20,WHITE,true);
+                      text(c,"Touch and drag devices to move them.",
+                           22,130,11,MUTED,false);
+
+                      box(c,15,150,W-30,H-315,
+                          Color.rgb(8,22,40));
+
+                      Node r=nodes.get(0);
+                      Node l=nodes.get(1);
+                      Node cam=nodes.get(2);
+
+                      p.setColor(CYAN);
+                      p.setStrokeWidth(3);
+                      c.drawLine(r.x*W,r.y*H,l.x*W,l.y*H,p);
+                      c.drawLine(r.x*W,r.y*H,cam.x*W,cam.y*H,p);
+
+                      for(Node n:nodes) {
+                          float x=n.x*W;
+                          float y=n.y*H;
+                          p.setColor(CYAN);
+                          c.drawCircle(x,y,30,p);
+                          p.setColor(BG);
+                          c.drawCircle(x,y,24,p);
+                          text(c,n.type,x-6,y+7,18,WHITE,true);
+                          text(c,n.name,x-30,y+48,10,WHITE,true);
+                      }
+
+                      btn(c,"START SIMULATED SCAN",H-145);
+                      btn(c,"BACK",H-78);
+                  }
+
+                  void scan(Canvas c) {
+                      text(c,"NETWORK SCANNING",
+                           25,120,22,CYAN,true);
+                      text(c,"Inspecting fictional lab devices...",
+                           25,150,12,MUTED,false);
+
+                      box(c,25,190,W-50,20,PANEL);
+                      box(c,25,190,(W-50)*scanProgress/100f,
+                          20,CYAN);
+
+                      text(c,scanProgress+"%",25,245,22,WHITE,true);
+
+                      if(scanProgress>=100) {
+                          text(c,"SCAN COMPLETE",
+                               25,295,18,GREEN,true);
+                          text(c,"Training findings are ready.",
+                               25,325,12,MUTED,false);
+                          btn(c,"OPEN SCAN REPORT",380);
+                      }
+                  }
+
+                  void report(Canvas c) {
+                      text(c,"SCAN FINDINGS",24,105,22,WHITE,true);
+                      int y=135;
+
+                      for(int i=0;i<issues.size();i++) {
+                          Issue it=issues.get(i);
+                          box(c,20,y,W-40,78,PANEL);
+                          text(c,it.solved?"FIXED":"NEEDS ATTENTION",
+                               36,y+22,10,it.solved?GREEN:RED,true);
+                          text(c,it.title,36,y+49,14,WHITE,true);
+                          y+=88;
+                      }
+
+                      btn(c,"BACK TO NETWORK",H-80);
+                  }
+
+                  void solve(Canvas c) {
+                      Issue it=issues.get(selected);
+
+                      text(c,"INVESTIGATION ROOM",
+                           22,105,18,CYAN,true);
+                      text(c,it.title,22,140,18,WHITE,true);
+                      text(c,it.detail,22,170,12,MUTED,false);
+                      text(c,"SELECT THE SAFEST FIX:",
+                           22,220,12,GREEN,true);
+
+                      btn(c,it.correct,240);
+                      btn(c,it.wrong1,310);
+                      btn(c,it.wrong2,380);
+                      btn(c,"BACK TO REPORT",H-75);
+                  }
+
+                  void beginScan() {
+                      screen="SCAN";
+                      scanProgress=0;
+                      scanning=true;
+                      invalidate();
+
+                      Handler h=new Handler();
+                      Runnable task=new Runnable() {
+                          public void run() {
+                              if(!scanning) return;
+                              scanProgress+=5;
+                              if(scanProgress>=100) {
+                                  scanProgress=100;
+                                  scanning=false;
+                                  scanned=true;
+                              }
+                              invalidate();
+                              if(scanning) h.postDelayed(this,100);
+                          }
+                      };
+                      h.postDelayed(task,100);
+                  }
+
+                  void award() {
+                      xp+=20;
+                      save.edit().putInt("xp",xp).apply();
+                  }
+
+                  @Override
+                  public boolean onTouchEvent(android.view.MotionEvent e) {
+                      float x=e.getX(), y=e.getY();
+
+                      if(screen.equals("NETWORK")) {
+                          if(e.getAction()==MotionEvent.ACTION_DOWN) {
+                              dragging=-1;
+                              for(int i=0;i<nodes.size();i++) {
+                                  Node n=nodes.get(i);
+                                  if(Math.hypot(x-n.x*W,y-n.y*H)<45) {
+                                      dragging=i;
+                                      return true;
+                                  }
+                              }
+                              return true;
+                          }
+
+                          if(e.getAction()==MotionEvent.ACTION_MOVE &&
+                             dragging>=0) {
+                              Node n=nodes.get(dragging);
+                              n.x=Math.max(.12f,Math.min(.88f,x/W));
+                              n.y=Math.max(.20f,Math.min(.70f,y/H));
+                              invalidate();
+                              return true;
+                          }
+
+                          if(e.getAction()==MotionEvent.ACTION_UP) {
+                              if(dragging>=0) {
+                                  dragging=-1;
+                                  invalidate();
+                                  return true;
+                              }
+                              if(y>H-155 && y<H-85) {
+                                  beginScan();
+                                  return true;
+                              }
+                              if(y>H-85) {
+                                  screen="HOME";
+                                  invalidate();
+                                  return true;
+                              }
                           }
                       }
-                  }catch(Exception e){out.append("Network details are restricted by Android.");}
-                  new AlertDialog.Builder(this).setTitle("BASIC NETWORK INFO").setMessage(out.toString()).setPositiveButton("OK",null).show();
+
+                      if(e.getAction()==MotionEvent.ACTION_UP) {
+
+                          if(screen.equals("HOME")) {
+                              if(y>300 && y<390) {
+                                  screen="NETWORK";
+                                  invalidate();
+                                  return true;
+                              }
+                              if(y>390 && y<460 && scanned) {
+                                  screen="ISSUES";
+                                  invalidate();
+                                  return true;
+                              }
+                          }
+
+                          else if(screen.equals("SCAN")) {
+                              if(scanProgress>=100 && y>350) {
+                                  screen="ISSUES";
+                                  invalidate();
+                                  return true;
+                              }
+                          }
+
+                          else if(screen.equals("ISSUES")) {
+                              if(y>H-100) {
+                                  screen="NETWORK";
+                                  invalidate();
+                                  return true;
+                              }
+
+                              int index=(int)((y-135)/88);
+                              if(index>=0 && index<issues.size()) {
+                                  selected=index;
+                                  screen="SOLVE";
+                                  invalidate();
+                                  return true;
+                              }
+                          }
+
+                          else if(screen.equals("SOLVE")) {
+                              if(y>H-100) {
+                                  screen="ISSUES";
+                                  invalidate();
+                                  return true;
+                              }
+
+                              Issue it=issues.get(selected);
+
+                              if(y>=240 && y<295) {
+                                  if(!it.solved) {
+                                      it.solved=true;
+                                      award();
+                                      Toast.makeText(MainActivity.this,
+                                          "Correct! +20 XP",
+                                          Toast.LENGTH_SHORT).show();
+                                  }
+                                  screen="ISSUES";
+                                  invalidate();
+                                  return true;
+                              }
+
+                              if((y>=310 && y<365) ||
+                                 (y>=380 && y<435)) {
+                                  Toast.makeText(MainActivity.this,
+                                      "Not the safest choice. Try again.",
+                                      Toast.LENGTH_SHORT).show();
+                                  return true;
+                              }
+                          }
+                      }
+
+                      return true;
+                  }
               }
-              @Override public void onBackPressed(){home();}
           }
           EOF
 
@@ -430,7 +506,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CCH-Hybrid-APK-v3
+          name: CCH-Interactive-Cyber-Lab-v4
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
