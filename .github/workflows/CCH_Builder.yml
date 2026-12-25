@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.cch.cybercommandhub"
                   minSdk = 23
                   targetSdk = 35
-                  versionCode = 1
-                  versionName = "1.0.0"
+                  versionCode = 2
+                  versionName = "2.0.0"
               }
 
               compileOptions {
@@ -92,7 +92,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
                   android:allowBackup="false"
-                  android:label="CCH"
+                  android:label="CCH Cyber Hub"
                   android:theme="@style/CCHTheme">
                   <activity
                       android:name=".MainActivity"
@@ -114,6 +114,7 @@ jobs:
                   <item name="android:colorAccent">#42D9FF</item>
                   <item name="android:statusBarColor">#071321</item>
                   <item name="android:navigationBarColor">#071321</item>
+                  <item name="android:windowLightStatusBar">false</item>
               </style>
           </resources>
           EOF
@@ -122,155 +123,552 @@ jobs:
           package com.cch.cybercommandhub;
 
           import android.app.Activity;
+          import android.app.AlertDialog;
           import android.os.Bundle;
           import android.graphics.Color;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.view.Gravity;
+          import android.view.View;
           import android.widget.*;
 
           public class MainActivity extends Activity {
 
-              int bg = Color.rgb(7,19,33);
-              int card = Color.rgb(17,39,61);
-              int cyan = Color.rgb(66,217,255);
-              int white = Color.WHITE;
+              final int BG = Color.rgb(7,19,33);
+              final int CARD = Color.rgb(17,39,61);
+              final int CYAN = Color.rgb(66,217,255);
+              final int WHITE = Color.WHITE;
+              final int MUTED = Color.rgb(180,200,215);
+              final int GREEN = Color.rgb(65,220,150);
 
               LinearLayout root;
+              Module currentModule;
+
+              static class Module {
+                  String title;
+                  String subtitle;
+                  String[] lessons;
+                  String[] practice;
+                  String question;
+                  String[] options;
+                  int answer;
+
+                  Module(String title, String subtitle,
+                         String[] lessons, String[] practice,
+                         String question, String[] options, int answer) {
+                      this.title = title;
+                      this.subtitle = subtitle;
+                      this.lessons = lessons;
+                      this.practice = practice;
+                      this.question = question;
+                      this.options = options;
+                      this.answer = answer;
+                  }
+              }
+
+              Module[] modules = {
+
+                  new Module(
+                      "Android Security",
+                      "Protect your Android phone",
+                      new String[]{
+                          "APP PERMISSIONS\n\nApps may request access to your camera, microphone, contacts or location. Give only permissions needed for the app's purpose. Review permissions from Settings > Privacy or Permission Manager.",
+                          "SYSTEM UPDATES\n\nAndroid updates can fix security problems. Open Settings > System > Software update (the menu name may differ by phone). Install official updates when available.",
+                          "SCREEN LOCK\n\nUse a strong PIN or password. Avoid easy-to-guess patterns. Set a short automatic screen-lock time and keep your lock-screen notifications private.",
+                          "GOOGLE PLAY PROTECT\n\nPlay Protect checks apps for potentially harmful behavior. Open Google Play Store > Profile > Play Protect and run a scan. Keep its protection enabled.",
+                          "SAFE DEVICE SETTINGS\n\nUse trusted app sources, review installed apps, turn on device backup and avoid unknown APK files. Never share your screen-lock PIN or verification codes."
+                      },
+                      new String[]{
+                          "Open your phone's Settings and find App Permissions.",
+                          "Check which apps have location permission.",
+                          "Open Play Store and find Play Protect.",
+                          "Check whether a software update is available."
+                      },
+                      "Which is the safest app-permission habit?",
+                      new String[]{
+                          "Allow every permission",
+                          "Allow only necessary permissions",
+                          "Disable all phone security",
+                          "Share permissions with strangers"
+                      }, 1
+                  ),
+
+                  new Module(
+                      "Wi-Fi Security",
+                      "Secure your own wireless network",
+                      new String[]{
+                          "WI-FI BASICS\n\nA Wi-Fi router connects devices to a local network and often to the internet. Your router's admin settings are different from your Wi-Fi connection password.",
+                          "WPA2 AND WPA3\n\nUse WPA2-AES or WPA3 security when supported. Avoid old, insecure encryption modes. WPA3 is newer, but device compatibility can vary.",
+                          "ROUTER PASSWORD\n\nChange the router's default administrator password. Use a unique, long password and never share it publicly.",
+                          "GUEST NETWORK\n\nA guest network lets visitors connect separately. Enable it when available and use a different password from your main network.",
+                          "ROUTER UPDATES\n\nUse the router manufacturer's official instructions to check for firmware updates. Disable features you do not use, such as WPS, if your router allows it."
+                      },
+                      new String[]{
+                          "Check the security mode in your own router settings.",
+                          "Confirm that the router admin password is not the default.",
+                          "Look for a guest-network option.",
+                          "Check the router manufacturer's update instructions."
+                      },
+                      "Which Wi-Fi security mode is generally preferred?",
+                      new String[]{
+                          "Open network",
+                          "WEP",
+                          "WPA2-AES or WPA3",
+                          "No password"
+                      }, 2
+                  ),
+
+                  new Module(
+                      "Network Basics",
+                      "Understand how networks work",
+                      new String[]{
+                          "IP ADDRESS\n\nAn IP address identifies a device or network interface on a network. Private addresses are commonly used inside homes and offices.",
+                          "DNS\n\nDNS means Domain Name System. It helps translate a domain name, such as example.com, into an IP address.",
+                          "ROUTER AND GATEWAY\n\nA default gateway is usually the router address that a device uses to reach other networks.",
+                          "PORTS\n\nPorts identify services or communication endpoints. Examples include 80 for HTTP, 443 for HTTPS and 22 for SSH.",
+                          "TCP AND UDP\n\nTCP provides a reliable, ordered connection. UDP sends datagrams without the same delivery guarantees and is used by many real-time services."
+                      },
+                      new String[]{
+                          "Find your phone's Wi-Fi network details.",
+                          "Identify the router or gateway address.",
+                          "Look up what DNS does.",
+                          "Learn the difference between TCP and UDP."
+                      },
+                      "What does DNS mainly do?",
+                      new String[]{
+                          "Charge a phone",
+                          "Translate domain names to IP addresses",
+                          "Lock a screen",
+                          "Update a camera"
+                      }, 1
+                  ),
+
+                  new Module(
+                      "Password Security",
+                      "Protect accounts and passwords",
+                      new String[]{
+                          "STRONG PASSWORDS\n\nUse long, unique passwords or passphrases. Avoid names, birthdays and common patterns.",
+                          "PASSWORD REUSE\n\nDo not reuse the same password on multiple accounts. If one service is breached, reused passwords can put other accounts at risk.",
+                          "PASSWORD MANAGERS\n\nA reputable password manager can create and store unique passwords. Protect it with a strong master password.",
+                          "TWO-FACTOR AUTHENTICATION\n\nTwo-factor authentication adds another verification step. An authenticator app or passkey can provide additional protection.",
+                          "RECOVERY SAFETY\n\nKeep recovery email and phone details up to date. Never share one-time verification codes with anyone who contacts you unexpectedly."
+                      },
+                      new String[]{
+                          "Review whether important accounts use unique passwords.",
+                          "Check if two-factor authentication is available.",
+                          "Review your account recovery email.",
+                          "Learn how to recognize fake verification requests."
+                      },
+                      "What should you do with passwords across different accounts?",
+                      new String[]{
+                          "Reuse one password everywhere",
+                          "Share them publicly",
+                          "Use unique passwords",
+                          "Write them in public comments"
+                      }, 2
+                  ),
+
+                  new Module(
+                      "CCTV Security",
+                      "Protect your own cameras",
+                      new String[]{
+                          "DEFAULT PASSWORDS\n\nChange factory-default camera and recorder passwords. Use unique credentials that are not shared with other accounts.",
+                          "FIRMWARE UPDATES\n\nUse official manufacturer updates. Updates can fix known security problems and improve device reliability.",
+                          "REMOTE ACCESS\n\nReview remote viewing settings. Disable remote access if you do not need it and use official secure access methods.",
+                          "NETWORK ISOLATION\n\nWhere supported, keep cameras on a separate network or guest network. Limit access to trusted people.",
+                          "PRIVACY\n\nPlace cameras only where you have permission. Avoid private spaces and follow local privacy rules."
+                      },
+                      new String[]{
+                          "Check the password settings on your own CCTV system.",
+                          "Find the manufacturer's official support page.",
+                          "Review which accounts can view your cameras.",
+                          "Check whether remote viewing is necessary."
+                      },
+                      "What should be changed first on a new CCTV system?",
+                      new String[]{
+                          "The default password",
+                          "The camera's location to a private room",
+                          "All safety settings",
+                          "Nothing"
+                      }, 0
+                  ),
+
+                  new Module(
+                      "Phishing Awareness",
+                      "Recognize suspicious messages",
+                      new String[]{
+                          "WHAT IS PHISHING?\n\nPhishing is a trick that tries to make people reveal passwords, payment details or other private information.",
+                          "SUSPICIOUS LINKS\n\nCheck the real website address before opening a link. A familiar logo does not prove a message is genuine.",
+                          "URGENT MESSAGES\n\nMessages that threaten account closure or promise prizes may be trying to pressure you. Pause and verify independently.",
+                          "ATTACHMENTS\n\nUnexpected files can be risky. Do not open unknown attachments or install apps sent by strangers.",
+                          "VERIFY FIRST\n\nContact the organization through its official app, website or known phone number instead of replying to a suspicious message."
+                      },
+                      new String[]{
+                          "Read a sample message and identify urgent language.",
+                          "Compare a displayed domain with the official domain.",
+                          "Practice identifying requests for passwords or OTPs.",
+                          "Learn how to report suspicious messages."
+                      },
+                      "A message asks for your OTP urgently. What should you do?",
+                      new String[]{
+                          "Send the OTP",
+                          "Post it publicly",
+                          "Do not share it; verify through official channels",
+                          "Forward it to strangers"
+                      }, 2
+                  ),
+
+                  new Module(
+                      "Incident Response",
+                      "What to do after a security problem",
+                      new String[]{
+                          "STAY CALM\n\nIf you suspect an account or device problem, stop interacting with suspicious messages and use a trusted device for important account actions.",
+                          "SECURE ACCOUNTS\n\nChange affected passwords from the official website or app. Use a unique password and enable two-factor authentication.",
+                          "REVIEW SESSIONS\n\nCheck account security settings for signed-in devices. Sign out sessions you do not recognize.",
+                          "CHECK THE DEVICE\n\nUpdate the operating system and apps. Review recently installed apps and remove ones you do not trust.",
+                          "DOCUMENT AND REPORT\n\nRecord what happened, when it happened and which account was affected. Contact the relevant service through official support."
+                      },
+                      new String[]{
+                          "Find the security section of a practice account.",
+                          "Locate the signed-in devices section.",
+                          "Learn where official account recovery is located.",
+                          "Write a short incident report using a fictional example."
+                      },
+                      "What is a sensible first step after a suspected account compromise?",
+                      new String[]{
+                          "Share the password",
+                          "Use official account security tools",
+                          "Ignore every warning",
+                          "Install an unknown recovery app"
+                      }, 1
+                  ),
+
+                  new Module(
+                      "Lost Phone Recovery",
+                      "Use official recovery methods",
+                      new String[]{
+                          "PREPARE IN ADVANCE\n\nKeep your phone linked to your own Google account. Review device-finding settings and keep your recovery information current.",
+                          "GOOGLE FIND HUB\n\nUse Google's official Find Hub service and sign in with the Google account associated with your lost device. Available actions depend on device settings and connectivity.",
+                          "SECURE THE DEVICE\n\nIf available, use the official service to secure or lock your lost phone. Follow the instructions shown by Google or your manufacturer.",
+                          "CONTACT YOUR CARRIER\n\nIf your SIM is lost, contact your mobile operator through its official support channel to ask about protecting your number.",
+                          "IMPORTANT LIMITS\n\nA phone model name alone cannot locate a device. Only use location and recovery tools for your own device or with the owner's permission."
+                      },
+                      new String[]{
+                          "Find Google's official Find Hub help page.",
+                          "Check whether your own phone is linked to your Google account.",
+                          "Learn how to contact your mobile operator.",
+                          "Write down your device's important recovery information safely."
+                      },
+                      "Which method should you use to find your own lost Android phone?",
+                      new String[]{
+                          "A stranger's tracking link",
+                          "Google's official Find Hub",
+                          "An unknown APK",
+                          "A random social media account"
+                      }, 1
+                  ),
+
+                  new Module(
+                      "Practice Lab",
+                      "Safe learning exercises",
+                      new String[]{
+                          "LAB RULES\n\nPractice only on your own devices, your own accounts or systems where you have clear permission. Never access another person's account or device without consent.",
+                          "PERMISSION CHECK\n\nUse your phone settings to review app permissions. Record which permissions are necessary for each app.",
+                          "NETWORK OBSERVATION\n\nLearn basic network information from your own device settings. Understand IP addresses, DNS and gateway information without probing networks you do not own.",
+                          "PHISHING SIMULATION\n\nStudy fictional messages and identify warning signs. Never send real passwords or OTPs during practice.",
+                          "SECURITY CHECKLIST\n\nReview updates, screen lock, app sources, account recovery and two-factor authentication."
+                      },
+                      new String[]{
+                          "Exercise 1: Review permissions on your own phone.",
+                          "Exercise 2: Identify a fictional phishing message.",
+                          "Exercise 3: Explain the purpose of DNS.",
+                          "Exercise 4: Create a personal device-security checklist."
+                      },
+                      "Where should you perform cybersecurity practice?",
+                      new String[]{
+                          "On any stranger's phone",
+                          "On networks without permission",
+                          "On your own or explicitly authorized systems",
+                          "On someone else's account"
+                      }, 2
+                  )
+              };
 
               GradientDrawable shape(int color) {
                   GradientDrawable d = new GradientDrawable();
                   d.setColor(color);
-                  d.setCornerRadius(35);
+                  d.setCornerRadius(28);
                   return d;
               }
 
-              TextView text(String value, int size, int color) {
+              TextView makeText(String value, int size, int color) {
                   TextView t = new TextView(this);
                   t.setText(value);
                   t.setTextSize(size);
                   t.setTextColor(color);
-                  t.setPadding(8,12,8,12);
+                  t.setPadding(5,9,5,9);
                   return t;
+              }
+
+              Button makeButton(String value) {
+                  Button b = new Button(this);
+                  b.setText(value);
+                  b.setTextColor(WHITE);
+                  b.setAllCaps(false);
+                  b.setTextSize(14);
+                  b.setBackgroundTintList(
+                      android.content.res.ColorStateList.valueOf(
+                          Color.rgb(25,105,145)));
+                  return b;
+              }
+
+              LinearLayout makeColumn() {
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.VERTICAL);
+                  l.setPadding(20,20,20,20);
+                  l.setBackgroundColor(BG);
+                  return l;
+              }
+
+              void addCard(LinearLayout parent, View child) {
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(16,12,16,12);
+                  box.setBackground(shape(CARD));
+                  box.addView(child);
+
+                  LinearLayout.LayoutParams p =
+                      new LinearLayout.LayoutParams(-1,-2);
+                  p.setMargins(0,8,0,8);
+                  parent.addView(box,p);
+              }
+
+              void addHeading(LinearLayout parent, String title) {
+                  TextView t = makeText(title,19,CYAN);
+                  t.setTypeface(null,Typeface.BOLD);
+                  parent.addView(t);
+              }
+
+              void showScreen(LinearLayout content) {
+                  ScrollView scroll = new ScrollView(this);
+                  scroll.setFillViewport(true);
+                  scroll.addView(content);
+                  setContentView(scroll);
               }
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  getWindow().setStatusBarColor(bg);
-                  getWindow().setNavigationBarColor(bg);
+                  getWindow().setStatusBarColor(BG);
+                  getWindow().setNavigationBarColor(BG);
                   home();
               }
 
               void home() {
-                  ScrollView scroll = new ScrollView(this);
-                  root = new LinearLayout(this);
-                  root.setOrientation(1);
-                  root.setPadding(22,30,22,30);
-                  root.setBackgroundColor(bg);
-                  scroll.addView(root);
+                  root = makeColumn();
 
-                  TextView logo = text("⬡ CCH",36,cyan);
+                  TextView logo = makeText("⬡ CCH",36,CYAN);
                   logo.setTypeface(null,Typeface.BOLD);
                   root.addView(logo);
 
-                  root.addView(text(
-                      "CYBER COMMAND HUB • VERSION 1.0",
-                      13,white));
+                  root.addView(makeText(
+                      "CYBER COMMAND HUB  •  VERSION 2.0",
+                      13,WHITE));
 
-                  root.addView(text(
-                      "LEARN  •  TEST  •  DEFEND",
-                      22,cyan));
+                  root.addView(makeText(
+                      "LEARN  •  PRACTICE  •  DEFEND",
+                      21,CYAN));
 
-                  root.addView(text(
+                  root.addView(makeText(
                       "Your Personal Cybersecurity Learning Hub",
-                      14,white));
+                      14,MUTED));
 
-                  root.addView(text(
-                      "● OFFLINE LEARNING DASHBOARD",
-                      13,Color.GREEN));
+                  addCard(root,makeText(
+                      "● 9 LEARNING MODULES\n\n" +
+                      "Each module includes lessons, practice tasks and a quiz.",
+                      15,GREEN));
 
-                  addModule("Android Security",
-                      "Android protection and permissions",
-                      "Learn app permissions, system updates, screen lock, Play Protect and safe device settings.");
+                  for (int i = 0; i < modules.length; i++) {
+                      final int index = i;
+                      Module m = modules[i];
 
-                  addModule("Wi-Fi Security",
-                      "Router and wireless protection",
-                      "Learn WPA2/WPA3, router security, guest networks, WPS risks and safe authorized network auditing.");
+                      LinearLayout box = new LinearLayout(this);
+                      box.setOrientation(LinearLayout.VERTICAL);
+                      box.setPadding(16,12,16,12);
+                      box.setBackground(shape(CARD));
 
-                  addModule("Network Basics",
-                      "IP, DNS, gateway and ports",
-                      "Understand networking, IP addresses, DNS, ports and safe network discovery.");
+                      TextView title = makeText(
+                          (i+1) + ". " + m.title,19,CYAN);
+                      title.setTypeface(null,Typeface.BOLD);
+                      box.addView(title);
 
-                  addModule("Password Security",
-                      "Strong passwords and MFA",
-                      "Learn unique passphrases, password managers, two-factor authentication and account recovery.");
+                      box.addView(makeText(m.subtitle,14,WHITE));
 
-                  addModule("CCTV Security",
-                      "Camera and recorder protection",
-                      "Learn default credential risks, firmware updates and secure camera settings.");
+                      Button open = makeButton("OPEN MODULE  →");
+                      box.addView(open);
+                      open.setOnClickListener(v -> openModule(index));
 
-                  addModule("Phishing Awareness",
-                      "Identify suspicious messages",
-                      "Learn to recognize fake websites, suspicious links and social engineering.");
+                      LinearLayout.LayoutParams p =
+                          new LinearLayout.LayoutParams(-1,-2);
+                      p.setMargins(0,8,0,8);
+                      root.addView(box,p);
+                  }
 
-                  addModule("Incident Response",
-                      "Respond to security problems",
-                      "Learn account recovery, session revocation, software updates and incident documentation.");
+                  root.addView(makeText(
+                      "\nCCH v2.0.0\nPersonal Cybersecurity Learning Project",
+                      12,MUTED));
 
-                  addModule("Lost Phone Recovery",
-                      "Official phone recovery methods",
-                      "Use Google's Find Hub or your phone manufacturer's official recovery service. A model number alone cannot locate a phone.");
-
-                  addModule("Practice Lab",
-                      "Safe cybersecurity exercises",
-                      "Practice using simulated examples and authorized devices. No real password theft or covert control.");
-
-                  root.addView(text(
-                      "CCH v1.0.0\nPersonal Cybersecurity Learning Project",
-                      12,cyan));
-
-                  setContentView(scroll);
+                  showScreen(root);
               }
 
-              void addModule(String title, String subtitle,
-                             String description) {
+              void openModule(int index) {
+                  currentModule = modules[index];
 
-                  LinearLayout box = new LinearLayout(this);
-                  box.setOrientation(1);
-                  box.setPadding(18,15,18,15);
-                  box.setBackground(shape(card));
+                  LinearLayout page = makeColumn();
 
-                  LinearLayout.LayoutParams params =
-                      new LinearLayout.LayoutParams(
-                          -1,-2);
-                  params.setMargins(0,9,0,9);
+                  Button back = makeButton("← BACK TO HOME");
+                  page.addView(back);
+                  back.setOnClickListener(v -> home());
 
-                  root.addView(box,params);
+                  TextView title = makeText(
+                      currentModule.title,27,CYAN);
+                  title.setTypeface(null,Typeface.BOLD);
+                  page.addView(title);
 
-                  TextView heading = text(title,19,cyan);
+                  page.addView(makeText(
+                      currentModule.subtitle,15,MUTED));
+
+                  addCard(page,makeText(
+                      "WELCOME TO THIS MODULE\n\n" +
+                      "Read each lesson carefully. Then complete the practice tasks and quiz.",
+                      15,WHITE));
+
+                  addHeading(page,"📘 LESSONS");
+
+                  for (int i = 0; i < currentModule.lessons.length; i++) {
+                      final String lesson = currentModule.lessons[i];
+
+                      Button lessonButton = makeButton(
+                          "LESSON " + (i+1) + "  •  OPEN");
+                      page.addView(lessonButton);
+
+                      lessonButton.setOnClickListener(v ->
+                          showLesson(lesson));
+                  }
+
+                  addHeading(page,"\n🧪 PRACTICE TASKS");
+
+                  for (int i = 0; i < currentModule.practice.length; i++) {
+                      addCard(page,makeText(
+                          "TASK " + (i+1) + "\n" +
+                          currentModule.practice[i],
+                          14,WHITE));
+                  }
+
+                  addHeading(page,"\n📝 KNOWLEDGE QUIZ");
+
+                  addCard(page,makeText(
+                      "Test what you learned in this module.",
+                      14,WHITE));
+
+                  Button quiz = makeButton("START QUIZ");
+                  page.addView(quiz);
+                  quiz.setOnClickListener(v -> startQuiz());
+
+                  Button homeButton = makeButton("HOME");
+                  page.addView(homeButton);
+                  homeButton.setOnClickListener(v -> home());
+
+                  showScreen(page);
+              }
+
+              void showLesson(String lesson) {
+                  LinearLayout page = makeColumn();
+
+                  Button back = makeButton("← BACK TO MODULE");
+                  page.addView(back);
+                  back.setOnClickListener(v ->
+                      openModule(findModuleIndex(currentModule)));
+
+                  String[] parts = lesson.split("\n\n",2);
+
+                  TextView heading = makeText(
+                      parts[0],23,CYAN);
                   heading.setTypeface(null,Typeface.BOLD);
-                  box.addView(heading);
+                  page.addView(heading);
 
-                  box.addView(text(subtitle,13,white));
+                  if (parts.length > 1) {
+                      addCard(page,makeText(
+                          parts[1],16,WHITE));
+                  }
 
-                  Button open = new Button(this);
-                  open.setText("OPEN MODULE");
-                  open.setAllCaps(false);
-                  open.setTextColor(white);
-                  open.setBackgroundTintList(
-                      android.content.res.ColorStateList.valueOf(
-                          Color.rgb(30,85,120)));
+                  addCard(page,makeText(
+                      "LEARNING TIP\n\n" +
+                      "Read the lesson again and try the related practice task. " +
+                      "Use official device settings and support pages when needed.",
+                      14,GREEN));
 
-                  box.addView(open);
+                  showScreen(page);
+              }
 
-                  open.setOnClickListener(v ->
-                      new android.app.AlertDialog.Builder(this)
-                          .setTitle(title)
-                          .setMessage(description)
-                          .setPositiveButton("GOT IT",null)
-                          .show()
-                  );
+              int findModuleIndex(Module m) {
+                  for (int i = 0; i < modules.length; i++) {
+                      if (modules[i] == m) return i;
+                  }
+                  return 0;
+              }
+
+              void startQuiz() {
+                  Module m = currentModule;
+                  final int[] selected = {-1};
+
+                  AlertDialog.Builder builder =
+                      new AlertDialog.Builder(this);
+
+                  builder.setTitle("CCH QUIZ\n" + m.title);
+                  builder.setMessage(m.question);
+
+                  builder.setSingleChoiceItems(
+                      m.options,-1,(dialog,which) -> {
+                          selected[0] = which;
+                      });
+
+                  builder.setPositiveButton("CHECK ANSWER",
+                      (dialog,which) -> {
+                          if (selected[0] == -1) {
+                              showMessage(
+                                  "Select an answer first.");
+                              return;
+                          }
+
+                          if (selected[0] == m.answer) {
+                              showMessage(
+                                  "CORRECT!\n\n" +
+                                  "Excellent! You selected the right answer.");
+                          } else {
+                              showMessage(
+                                  "NOT QUITE!\n\n" +
+                                  "Correct answer: " +
+                                  m.options[m.answer] +
+                                  "\n\nRead the lesson again and try to understand why.");
+                          }
+                      });
+
+                  builder.setNegativeButton("CANCEL",null);
+                  builder.show();
+              }
+
+              void showMessage(String message) {
+                  new AlertDialog.Builder(this)
+                      .setTitle("CCH LEARNING")
+                      .setMessage(message)
+                      .setPositiveButton("OK",null)
+                      .show();
+              }
+
+              @Override
+              public void onBackPressed() {
+                  home();
               }
           }
           EOF
@@ -281,7 +679,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CCH-Android-APK
+          name: CCH-Android-APK-v2
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
