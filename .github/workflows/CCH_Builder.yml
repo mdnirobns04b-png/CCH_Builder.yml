@@ -1,5 +1,5 @@
 
-name: CCH Interactive Cyber Lab V4
+name: Build CCH Network Pro V6
 
 on:
   workflow_dispatch:
@@ -9,27 +9,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
 
-      - name: Create Android Project
+      - name: Create Android project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/com/cch/lab
-          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/java/com/cch/pro
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -46,7 +41,7 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "CCHCyberLab"
+          rootProject.name = "CCHNetworkPro"
           include(":app")
           EOF
 
@@ -67,28 +62,33 @@ jobs:
           }
 
           android {
-              namespace 'com.cch.lab'
+              namespace 'com.cch.pro'
               compileSdk 35
 
               defaultConfig {
-                  applicationId 'com.cch.lab'
+                  applicationId 'com.cch.pro'
                   minSdk 23
                   targetSdk 35
-                  versionCode 4
-                  versionName '4.0'
+                  versionCode 6
+                  versionName '6.0'
               }
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+
               <application
                   android:theme="@android:style/Theme.Material.NoActionBar"
-                  android:label="CCH Cyber Lab">
+                  android:label="CCH Network Pro"
+                  android:usesCleartextTraffic="false">
+
                   <activity
                       android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="portrait">
+                      android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -98,404 +98,510 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/java/com/cch/lab/MainActivity.java <<'EOF'
-          package com.cch.lab;
+          cat > app/src/main/java/com/cch/pro/MainActivity.java <<'EOF'
+          package com.cch.pro;
 
           import android.app.*;
           import android.os.*;
+          import android.content.*;
+          import android.net.*;
+          import android.graphics.Color;
           import android.view.*;
           import android.widget.*;
-          import android.graphics.*;
-          import android.content.*;
-          import java.util.*;
+          import java.net.*;
+          import java.io.*;
+          import javax.net.ssl.*;
+          import java.security.cert.Certificate;
 
           public class MainActivity extends Activity {
 
-              GameView game;
+              LinearLayout root;
+              EditText domain;
+              TextView result;
+              String lastReport = "No tests performed yet.";
+              boolean monitoring = false;
+
+              final int BG = Color.rgb(5,12,25);
+              final int PANEL = Color.rgb(16,32,52);
+              final int CYAN = Color.rgb(0,220,220);
+              final int WHITE = Color.WHITE;
 
               @Override
               public void onCreate(Bundle b) {
                   super.onCreate(b);
-                  getWindow().setStatusBarColor(Color.rgb(5,12,25));
-                  getWindow().setNavigationBarColor(Color.rgb(5,12,25));
-                  game = new GameView(this);
-                  setContentView(game);
+                  getWindow().setStatusBarColor(BG);
+                  getWindow().setNavigationBarColor(BG);
+
+                  ScrollView scroll = new ScrollView(this);
+                  root = new LinearLayout(this);
+                  root.setOrientation(1);
+                  root.setPadding(16,16,16,25);
+                  root.setBackgroundColor(BG);
+                  scroll.addView(root);
+                  setContentView(scroll);
+
+                  heading("CCH / CYBER COMMAND HUB");
+                  heading("NETWORK PRO V6");
+
+                  TextView note = new TextView(this);
+                  note.setText("Real network diagnostics for your own devices and authorized domains.");
+                  note.setTextColor(Color.LTGRAY);
+                  note.setPadding(0,10,0,12);
+                  root.addView(note);
+
+                  domain = new EditText(this);
+                  domain.setSingleLine(true);
+                  domain.setHint("Domain e.g. example.com");
+                  domain.setHintTextColor(Color.GRAY);
+                  domain.setTextColor(WHITE);
+                  domain.setPadding(12,12,12,12);
+                  domain.setBackgroundColor(PANEL);
+                  root.addView(domain);
+
+                  add("LOCAL IP CHECKER", () -> localIP());
+                  add("PUBLIC IP CHECKER", () -> publicIP());
+                  add("DNS SERVER CHECKER", () -> dnsServers());
+                  add("GATEWAY CHECKER", () -> gateway());
+                  add("NETWORK STATUS", () -> networkStatus());
+                  add("DEVICE INFORMATION", () -> deviceInfo());
+
+                  heading("DOMAIN DIAGNOSTICS");
+
+                  add("DNS A / AAAA LOOKUP", () -> dnsLookup());
+                  add("PING TEST", () -> pingTest());
+                  add("HTTP HEADER CHECKER", () -> headers());
+                  add("SSL / TLS CERTIFICATE", () -> sslCheck());
+                  add("LATENCY MONITOR", () -> latencyMonitor());
+                  add("STOP LATENCY MONITOR", () -> stopMonitor());
+
+                  heading("REPORT");
+
+                  add("GENERATE NETWORK REPORT", () -> report());
+                  add("COPY REPORT", () -> copyReport());
+
+                  result = new TextView(this);
+                  result.setText("Ready. Select a tool.");
+                  result.setTextColor(WHITE);
+                  result.setTextSize(14);
+                  result.setPadding(14,15,14,15);
+                  result.setBackgroundColor(PANEL);
+                  root.addView(result);
               }
 
-              class GameView extends View {
+              interface Action {
+                  void run();
+              }
 
-                  Paint p = new Paint(3);
-                  ArrayList<Node> nodes = new ArrayList<>();
-                  ArrayList<Issue> issues = new ArrayList<>();
-                  SharedPreferences save;
+              void heading(String s) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setTextColor(CYAN);
+                  t.setTextSize(19);
+                  t.setPadding(0,12,0,10);
+                  root.addView(t);
+              }
 
-                  int xp, selected = -1;
-                  String screen = "HOME";
-                  boolean scanned = false;
-                  boolean scanning = false;
-                  int scanProgress = 0;
-                  int dragging = -1;
-                  float W,H;
+              void add(String name, Action action) {
+                  Button b = new Button(this);
+                  b.setText(name);
+                  b.setTextColor(WHITE);
+                  b.setBackgroundTintList(
+                      android.content.res.ColorStateList.valueOf(PANEL)
+                  );
+                  LinearLayout.LayoutParams lp =
+                      new LinearLayout.LayoutParams(-1,-2);
+                  lp.setMargins(0,4,0,4);
+                  root.addView(b,lp);
+                  b.setOnClickListener(v -> action.run());
+              }
 
-                  final int BG = Color.rgb(5,12,25);
-                  final int PANEL = Color.rgb(15,30,50);
-                  final int CYAN = Color.rgb(0,220,220);
-                  final int GREEN = Color.rgb(60,220,140);
-                  final int RED = Color.rgb(255,90,110);
-                  final int WHITE = Color.WHITE;
-                  final int MUTED = Color.rgb(160,180,200);
+              void show(String s) {
+                  lastReport = s;
+                  result.setText(s);
+              }
 
-                  class Node {
-                      String name, type;
-                      float x,y;
-                      Node(String n,String t,float a,float b) {
-                          name=n; type=t; x=a; y=b;
+              void work(String loading, Runnable task) {
+                  show(loading);
+                  new Thread(() -> {
+                      try {
+                          task.run();
+                      } catch(Exception e) {
+                          runOnUiThread(() ->
+                              show("ERROR: " + e.getMessage())
+                          );
                       }
+                  }).start();
+              }
+
+              String input() {
+                  String d = domain.getText().toString().trim();
+                  if(!d.matches(
+                      "(?i)^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$"
+                  ) || !d.contains(".") || d.length()>253) {
+                      return null;
                   }
+                  return d;
+              }
 
-                  class Issue {
-                      String title, detail;
-                      String correct, wrong1, wrong2;
-                      boolean solved=false;
+              ConnectivityManager cm() {
+                  return (ConnectivityManager)
+                      getSystemService(CONNECTIVITY_SERVICE);
+              }
 
-                      Issue(String t,String d,String c,String w1,String w2) {
-                          title=t; detail=d;
-                          correct=c; wrong1=w1; wrong2=w2;
-                      }
-                  }
+              LinkProperties links() {
+                  Network n = cm().getActiveNetwork();
+                  if(n == null) return null;
+                  return cm().getLinkProperties(n);
+              }
 
-                  GameView(Context c) {
-                      super(c);
-                      save=getSharedPreferences("CCH_SAVE",0);
-                      xp=save.getInt("xp",0);
+              void localIP() {
+                  work("Checking local IP...", () -> {
+                      LinkProperties lp = links();
+                      StringBuilder s = new StringBuilder(
+                          "LOCAL IP INFORMATION\n\n"
+                      );
 
-                      nodes.add(new Node("ROUTER","R",.50f,.30f));
-                      nodes.add(new Node("LAPTOP","L",.25f,.55f));
-                      nodes.add(new Node("CAMERA","C",.75f,.55f));
-
-                      issues.add(new Issue(
-                          "Guest Network Access",
-                          "Guest device can reach the private camera network.",
-                          "Block guest-to-private access. Allow internet only.",
-                          "Allow guest access to all devices.",
-                          "Disable the firewall."
-                      ));
-
-                      issues.add(new Issue(
-                          "Camera Network Separation",
-                          "Camera is sharing a zone with guest devices.",
-                          "Place cameras in a separate private device zone.",
-                          "Share camera access with guests.",
-                          "Remove network protection."
-                      ));
-
-                      issues.add(new Issue(
-                          "Router Update",
-                          "The fictional router profile reports outdated firmware.",
-                          "Check the manufacturer's official firmware updates.",
-                          "Ignore every update permanently.",
-                          "Disable router security."
-                      ));
-                  }
-
-                  void text(Canvas c,String s,float x,float y,
-                            float size,int color,boolean bold) {
-                      p.setColor(color);
-                      p.setTextSize(size);
-                      p.setTypeface(Typeface.create(
-                          "sans-serif",
-                          bold?Typeface.BOLD:Typeface.NORMAL
-                      ));
-                      c.drawText(s,x,y,p);
-                  }
-
-                  void box(Canvas c,float x,float y,float w,
-                           float h,int color) {
-                      p.setColor(color);
-                      c.drawRoundRect(x,y,x+w,y+h,15,15,p);
-                  }
-
-                  void btn(Canvas c,String title,float y) {
-                      box(c,22,y,W-44,55,PANEL);
-                      p.setStyle(Paint.Style.STROKE);
-                      p.setStrokeWidth(2);
-                      p.setColor(CYAN);
-                      c.drawRoundRect(22,y,W-22,y+55,15,15,p);
-                      p.setStyle(Paint.Style.FILL);
-                      text(c,title,40,y+34,15,WHITE,true);
-                  }
-
-                  @Override
-                  protected void onDraw(Canvas c) {
-                      super.onDraw(c);
-                      W=getWidth();
-                      H=getHeight();
-                      c.drawColor(BG);
-
-                      text(c,"CCH / CYBER COMMAND HUB",
-                           20,35,17,CYAN,true);
-                      text(c,"INTERACTIVE CYBER LAB",
-                           20,55,10,MUTED,true);
-                      text(c,"XP: "+xp,W-85,38,14,GREEN,true);
-
-                      if(screen.equals("HOME")) home(c);
-                      if(screen.equals("NETWORK")) network(c);
-                      if(screen.equals("SCAN")) scan(c);
-                      if(screen.equals("ISSUES")) report(c);
-                      if(screen.equals("SOLVE")) solve(c);
-                  }
-
-                  void home(Canvas c) {
-                      text(c,"MISSION CONTROL",24,115,23,WHITE,true);
-                      text(c,"Learn cybersecurity by doing.",
-                           24,140,12,MUTED,false);
-
-                      box(c,22,165,W-44,115,PANEL);
-                      text(c,"MISSION 01",40,195,12,CYAN,true);
-                      text(c,"Build a virtual network",40,225,18,WHITE,true);
-                      text(c,"Connect devices and inspect the lab.",
-                           40,250,11,MUTED,false);
-
-                      btn(c,"OPEN NETWORK LAB",320);
-
-                      if(scanned)
-                          btn(c,"VIEW SCAN REPORT",390);
-
-                      text(c,"Offline fictional training simulator",
-                           24,H-35,10,MUTED,false);
-                  }
-
-                  void network(Canvas c) {
-                      text(c,"VIRTUAL NETWORK MAP",
-                           22,105,20,WHITE,true);
-                      text(c,"Touch and drag devices to move them.",
-                           22,130,11,MUTED,false);
-
-                      box(c,15,150,W-30,H-315,
-                          Color.rgb(8,22,40));
-
-                      Node r=nodes.get(0);
-                      Node l=nodes.get(1);
-                      Node cam=nodes.get(2);
-
-                      p.setColor(CYAN);
-                      p.setStrokeWidth(3);
-                      c.drawLine(r.x*W,r.y*H,l.x*W,l.y*H,p);
-                      c.drawLine(r.x*W,r.y*H,cam.x*W,cam.y*H,p);
-
-                      for(Node n:nodes) {
-                          float x=n.x*W;
-                          float y=n.y*H;
-                          p.setColor(CYAN);
-                          c.drawCircle(x,y,30,p);
-                          p.setColor(BG);
-                          c.drawCircle(x,y,24,p);
-                          text(c,n.type,x-6,y+7,18,WHITE,true);
-                          text(c,n.name,x-30,y+48,10,WHITE,true);
-                      }
-
-                      btn(c,"START SIMULATED SCAN",H-145);
-                      btn(c,"BACK",H-78);
-                  }
-
-                  void scan(Canvas c) {
-                      text(c,"NETWORK SCANNING",
-                           25,120,22,CYAN,true);
-                      text(c,"Inspecting fictional lab devices...",
-                           25,150,12,MUTED,false);
-
-                      box(c,25,190,W-50,20,PANEL);
-                      box(c,25,190,(W-50)*scanProgress/100f,
-                          20,CYAN);
-
-                      text(c,scanProgress+"%",25,245,22,WHITE,true);
-
-                      if(scanProgress>=100) {
-                          text(c,"SCAN COMPLETE",
-                               25,295,18,GREEN,true);
-                          text(c,"Training findings are ready.",
-                               25,325,12,MUTED,false);
-                          btn(c,"OPEN SCAN REPORT",380);
-                      }
-                  }
-
-                  void report(Canvas c) {
-                      text(c,"SCAN FINDINGS",24,105,22,WHITE,true);
-                      int y=135;
-
-                      for(int i=0;i<issues.size();i++) {
-                          Issue it=issues.get(i);
-                          box(c,20,y,W-40,78,PANEL);
-                          text(c,it.solved?"FIXED":"NEEDS ATTENTION",
-                               36,y+22,10,it.solved?GREEN:RED,true);
-                          text(c,it.title,36,y+49,14,WHITE,true);
-                          y+=88;
-                      }
-
-                      btn(c,"BACK TO NETWORK",H-80);
-                  }
-
-                  void solve(Canvas c) {
-                      Issue it=issues.get(selected);
-
-                      text(c,"INVESTIGATION ROOM",
-                           22,105,18,CYAN,true);
-                      text(c,it.title,22,140,18,WHITE,true);
-                      text(c,it.detail,22,170,12,MUTED,false);
-                      text(c,"SELECT THE SAFEST FIX:",
-                           22,220,12,GREEN,true);
-
-                      btn(c,it.correct,240);
-                      btn(c,it.wrong1,310);
-                      btn(c,it.wrong2,380);
-                      btn(c,"BACK TO REPORT",H-75);
-                  }
-
-                  void beginScan() {
-                      screen="SCAN";
-                      scanProgress=0;
-                      scanning=true;
-                      invalidate();
-
-                      Handler h=new Handler();
-                      Runnable task=new Runnable() {
-                          public void run() {
-                              if(!scanning) return;
-                              scanProgress+=5;
-                              if(scanProgress>=100) {
-                                  scanProgress=100;
-                                  scanning=false;
-                                  scanned=true;
-                              }
-                              invalidate();
-                              if(scanning) h.postDelayed(this,100);
+                      if(lp == null) {
+                          s.append("No active network.");
+                      } else {
+                          for(LinkAddress a:lp.getLinkAddresses()) {
+                              s.append(a.getAddress().getHostAddress())
+                               .append("\n");
                           }
-                      };
-                      h.postDelayed(task,100);
-                  }
+                          s.append("\nInterface: ")
+                           .append(lp.getInterfaceName());
+                      }
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
 
-                  void award() {
-                      xp+=20;
-                      save.edit().putInt("xp",xp).apply();
-                  }
+              void publicIP() {
+                  work("Checking public IP...", () -> {
+                      HttpURLConnection c =
+                          (HttpURLConnection)new URL(
+                              "https://api.ipify.org"
+                          ).openConnection();
+                      c.setConnectTimeout(8000);
+                      c.setReadTimeout(8000);
 
-                  @Override
-                  public boolean onTouchEvent(android.view.MotionEvent e) {
-                      float x=e.getX(), y=e.getY();
+                      BufferedReader r = new BufferedReader(
+                          new InputStreamReader(c.getInputStream())
+                      );
+                      String ip = r.readLine();
+                      r.close();
+                      c.disconnect();
 
-                      if(screen.equals("NETWORK")) {
-                          if(e.getAction()==MotionEvent.ACTION_DOWN) {
-                              dragging=-1;
-                              for(int i=0;i<nodes.size();i++) {
-                                  Node n=nodes.get(i);
-                                  if(Math.hypot(x-n.x*W,y-n.y*H)<45) {
-                                      dragging=i;
-                                      return true;
-                                  }
-                              }
-                              return true;
+                      runOnUiThread(() ->
+                          show("PUBLIC IP\n\n" + ip)
+                      );
+                  });
+              }
+
+              void dnsServers() {
+                  work("Checking DNS servers...", () -> {
+                      LinkProperties lp = links();
+                      StringBuilder s =
+                          new StringBuilder("DNS SERVERS\n\n");
+
+                      if(lp == null) {
+                          s.append("No active network.");
+                      } else {
+                          for(InetAddress a:lp.getDnsServers()) {
+                              s.append(a.getHostAddress()).append("\n");
                           }
+                      }
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
 
-                          if(e.getAction()==MotionEvent.ACTION_MOVE &&
-                             dragging>=0) {
-                              Node n=nodes.get(dragging);
-                              n.x=Math.max(.12f,Math.min(.88f,x/W));
-                              n.y=Math.max(.20f,Math.min(.70f,y/H));
-                              invalidate();
-                              return true;
-                          }
+              void gateway() {
+                  work("Checking gateway...", () -> {
+                      LinkProperties lp = links();
+                      StringBuilder s =
+                          new StringBuilder("GATEWAY INFORMATION\n\n");
 
-                          if(e.getAction()==MotionEvent.ACTION_UP) {
-                              if(dragging>=0) {
-                                  dragging=-1;
-                                  invalidate();
-                                  return true;
-                              }
-                              if(y>H-155 && y<H-85) {
-                                  beginScan();
-                                  return true;
-                              }
-                              if(y>H-85) {
-                                  screen="HOME";
-                                  invalidate();
-                                  return true;
+                      if(lp == null) {
+                          s.append("No active network.");
+                      } else {
+                          for(RouteInfo r:lp.getRoutes()) {
+                              if(r.isDefaultRoute() &&
+                                 r.getGateway()!=null) {
+                                  s.append(r.getGateway()
+                                      .getHostAddress()).append("\n");
                               }
                           }
                       }
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
 
-                      if(e.getAction()==MotionEvent.ACTION_UP) {
+              void networkStatus() {
+                  Network n = cm().getActiveNetwork();
+                  NetworkCapabilities cap =
+                      n==null?null:cm().getNetworkCapabilities(n);
 
-                          if(screen.equals("HOME")) {
-                              if(y>300 && y<390) {
-                                  screen="NETWORK";
-                                  invalidate();
-                                  return true;
-                              }
-                              if(y>390 && y<460 && scanned) {
-                                  screen="ISSUES";
-                                  invalidate();
-                                  return true;
-                              }
-                          }
+                  if(cap==null) {
+                      show("NETWORK STATUS\n\nDisconnected.");
+                      return;
+                  }
 
-                          else if(screen.equals("SCAN")) {
-                              if(scanProgress>=100 && y>350) {
-                                  screen="ISSUES";
-                                  invalidate();
-                                  return true;
-                              }
-                          }
+                  show("NETWORK STATUS\n\nConnected: YES\n"
+                      + "Wi-Fi: " +
+                      cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                      + "\nMobile: " +
+                      cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                      + "\nInternet capability: " +
+                      cap.hasCapability(
+                          NetworkCapabilities.NET_CAPABILITY_INTERNET
+                      )
+                  );
+              }
 
-                          else if(screen.equals("ISSUES")) {
-                              if(y>H-100) {
-                                  screen="NETWORK";
-                                  invalidate();
-                                  return true;
-                              }
+              void deviceInfo() {
+                  show("DEVICE INFORMATION\n\nManufacturer: "
+                      + Build.MANUFACTURER
+                      + "\nModel: " + Build.MODEL
+                      + "\nAndroid: " + Build.VERSION.RELEASE
+                      + "\nSDK: " + Build.VERSION.SDK_INT
+                  );
+              }
 
-                              int index=(int)((y-135)/88);
-                              if(index>=0 && index<issues.size()) {
-                                  selected=index;
-                                  screen="SOLVE";
-                                  invalidate();
-                                  return true;
-                              }
-                          }
+              void dnsLookup() {
+                  String d = input();
+                  if(d==null) {
+                      show("Enter a valid domain first.");
+                      return;
+                  }
 
-                          else if(screen.equals("SOLVE")) {
-                              if(y>H-100) {
-                                  screen="ISSUES";
-                                  invalidate();
-                                  return true;
-                              }
+                  work("Resolving " + d + "...", () -> {
+                      InetAddress[] addresses =
+                          InetAddress.getAllByName(d);
+                      StringBuilder s = new StringBuilder(
+                          "DNS LOOKUP\n\nDomain: " + d + "\n\n"
+                      );
 
-                              Issue it=issues.get(selected);
+                      for(InetAddress a:addresses) {
+                          String ip = a.getHostAddress();
+                          s.append(ip);
+                          if(a instanceof Inet4Address)
+                              s.append("  [IPv4 / A]");
+                          else if(a instanceof Inet6Address)
+                              s.append("  [IPv6 / AAAA]");
+                          s.append("\n");
+                      }
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
 
-                              if(y>=240 && y<295) {
-                                  if(!it.solved) {
-                                      it.solved=true;
-                                      award();
-                                      Toast.makeText(MainActivity.this,
-                                          "Correct! +20 XP",
-                                          Toast.LENGTH_SHORT).show();
-                                  }
-                                  screen="ISSUES";
-                                  invalidate();
-                                  return true;
-                              }
+              void pingTest() {
+                  String d = input();
+                  if(d==null) {
+                      show("Enter a valid domain first.");
+                      return;
+                  }
 
-                              if((y>=310 && y<365) ||
-                                 (y>=380 && y<435)) {
-                                  Toast.makeText(MainActivity.this,
-                                      "Not the safest choice. Try again.",
-                                      Toast.LENGTH_SHORT).show();
-                                  return true;
-                              }
-                          }
+                  work("Running connection test...", () -> {
+                      InetAddress address = InetAddress.getByName(d);
+                      StringBuilder s = new StringBuilder(
+                          "PING / REACHABILITY TEST\n\n"
+                          + "Host: " + d + "\n"
+                          + "IP: " + address.getHostAddress() + "\n\n"
+                      );
+
+                      for(int i=1;i<=4;i++) {
+                          long start = System.nanoTime();
+                          boolean reachable =
+                              address.isReachable(2500);
+                          long ms = (System.nanoTime()-start)/1000000;
+                          s.append("Test ").append(i).append(": ")
+                           .append(reachable?"Reachable":"No reply")
+                           .append(" | ")
+                           .append(ms).append(" ms\n");
                       }
 
-                      return true;
+                      s.append("\nNote: Android may restrict ICMP replies.");
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
+
+              void headers() {
+                  String d=input();
+                  if(d==null) {
+                      show("Enter a valid domain first.");
+                      return;
                   }
+
+                  work("Reading HTTPS response headers...", () -> {
+                      HttpURLConnection c =
+                          (HttpURLConnection)new URL(
+                              "https://" + d
+                          ).openConnection();
+                      c.setRequestMethod("HEAD");
+                      c.setConnectTimeout(8000);
+                      c.setReadTimeout(8000);
+
+                      int code=c.getResponseCode();
+                      StringBuilder s = new StringBuilder(
+                          "HTTP HEADER REPORT\n\n"
+                          + "Domain: " + d
+                          + "\nResponse: " + code + "\n\n"
+                      );
+
+                      for(String key:c.getHeaderFields().keySet()) {
+                          if(key!=null) {
+                              s.append(key).append(": ")
+                               .append(c.getHeaderField(key))
+                               .append("\n");
+                          }
+                      }
+                      c.disconnect();
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
+
+              void sslCheck() {
+                  String d=input();
+                  if(d==null) {
+                      show("Enter a valid domain first.");
+                      return;
+                  }
+
+                  work("Checking TLS certificate...", () -> {
+                      HttpsURLConnection c =
+                          (HttpsURLConnection)new URL(
+                              "https://" + d
+                          ).openConnection();
+                      c.setConnectTimeout(8000);
+                      c.setReadTimeout(8000);
+                      c.connect();
+
+                      Certificate[] certs =
+                          c.getServerCertificates();
+
+                      StringBuilder s = new StringBuilder(
+                          "SSL / TLS CERTIFICATE\n\n"
+                          + "Host: " + d + "\n"
+                          + "HTTPS response: " + c.getResponseCode()
+                          + "\n\n"
+                      );
+
+                      if(certs.length>0 &&
+                         certs[0] instanceof java.security.cert.X509Certificate) {
+                          java.security.cert.X509Certificate cert =
+                              (java.security.cert.X509Certificate)certs[0];
+
+                          s.append("Subject: ")
+                           .append(cert.getSubjectX500Principal())
+                           .append("\nIssuer: ")
+                           .append(cert.getIssuerX500Principal())
+                           .append("\nValid from: ")
+                           .append(cert.getNotBefore())
+                           .append("\nValid until: ")
+                           .append(cert.getNotAfter())
+                           .append("\n");
+                      }
+
+                      c.disconnect();
+                      runOnUiThread(() -> show(s.toString()));
+                  });
+              }
+
+              Handler handler = new Handler(Looper.getMainLooper());
+              int latencyCount = 0;
+
+              void latencyMonitor() {
+                  String d=input();
+                  if(d==null) {
+                      show("Enter a valid domain first.");
+                      return;
+                  }
+
+                  if(monitoring) {
+                      show("Latency monitor is already running.");
+                      return;
+                  }
+
+                  monitoring=true;
+                  latencyCount=0;
+                  show("LATENCY MONITOR\n\nStarting HTTPS checks...");
+                  latencyStep(d);
+              }
+
+              void latencyStep(String d) {
+                  if(!monitoring || latencyCount>=10) {
+                      monitoring=false;
+                      show(lastReport + "\n\nMonitor finished.");
+                      return;
+                  }
+
+                  new Thread(() -> {
+                      long start=System.nanoTime();
+                      String line;
+                      try {
+                          HttpURLConnection c =
+                              (HttpURLConnection)new URL(
+                                  "https://" + d
+                              ).openConnection();
+                          c.setConnectTimeout(5000);
+                          c.setReadTimeout(5000);
+                          c.setRequestMethod("HEAD");
+                          int code=c.getResponseCode();
+                          long ms=(System.nanoTime()-start)/1000000;
+                          line="Test " + (latencyCount+1)
+                              + ": " + ms + " ms (HTTP " + code + ")";
+                          c.disconnect();
+                      } catch(Exception e) {
+                          line="Test " + (latencyCount+1)
+                              + ": Connection failed";
+                      }
+
+                      String old=lastReport;
+                      String updated=old + "\n" + line;
+                      latencyCount++;
+
+                      runOnUiThread(() -> {
+                          show(updated);
+                          if(monitoring) {
+                              handler.postDelayed(
+                                  () -> latencyStep(d),1000
+                              );
+                          }
+                      });
+                  }).start();
+              }
+
+              void stopMonitor() {
+                  monitoring=false;
+                  show(lastReport + "\n\nMonitor stopped.");
+              }
+
+              void report() {
+                  String report =
+                      "CCH NETWORK REPORT\n"
+                      + "Date: " + new java.util.Date()
+                      + "\n\nLast diagnostic result:\n"
+                      + lastReport;
+
+                  show(report);
+              }
+
+              void copyReport() {
+                  android.content.ClipboardManager cb =
+                      (android.content.ClipboardManager)
+                      getSystemService(CLIPBOARD_SERVICE);
+
+                  cb.setPrimaryClip(
+                      ClipData.newPlainText("CCH Report",lastReport)
+                  );
+
+                  Toast.makeText(this,"Report copied",
+                      Toast.LENGTH_SHORT).show();
+              }
+
+              @Override
+              protected void onDestroy() {
+                  monitoring=false;
+                  super.onDestroy();
               }
           }
           EOF
@@ -506,6 +612,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CCH-Interactive-Cyber-Lab-v4
+          name: CCH-Network-Pro-v6
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
